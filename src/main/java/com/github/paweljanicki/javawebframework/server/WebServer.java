@@ -8,7 +8,27 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
+import com.github.paweljanicki.javawebframework.http.HttpResponse;
+
 public class WebServer {
+	
+	private HttpResponse response;
+	
+	private final HttpResponse badRequest;
+	private final HttpResponse methodNotAllowed;
+	private final HttpResponse notFound;
+	
+	public WebServer() {
+		badRequest = new HttpResponse(400, "Bad Request");
+		badRequest.setBody("<h1>400 Bad Request</h1>".getBytes(StandardCharsets.UTF_8));
+		
+		methodNotAllowed = new HttpResponse(405, "Method Not Allowed");
+		methodNotAllowed.setBody("<h1>405 Method Not Allowed</h1>".getBytes(StandardCharsets.UTF_8));
+		methodNotAllowed.setHeader("Allow", "GET");
+		
+		notFound = new HttpResponse(404, "Not Found");
+		notFound.setBody("<h1>404 Not Found</h1>".getBytes(StandardCharsets.UTF_8));
+	}
 	
 	public void start(int port) throws IOException {
 		try (ServerSocket serverSocket = new ServerSocket(port)) {
@@ -31,30 +51,38 @@ public class WebServer {
 		OutputStream out = client.getOutputStream();
 		
 		String requestLine = in.readLine();
+		if (requestLine == null)
+			return;
+		
 		System.out.println("[INFO] >> Incoming request: " + requestLine);
 		
-		String body = """
-				<!DOCTYPE html>
-				<html>
-				<head>
-					<title>Website</title>
-				</head>
-				<body>
-					<h1>Hello World!</h1>
-				</body>
-				</html>
-				""";
+		String[] tokens = requestLine.split(" ");
 		
-		byte[] bodyInBytes = body.getBytes(StandardCharsets.UTF_8);
+		if (tokens.length != 3) {
+			badRequest.send(out);
+			return;
+		}
 		
-		String headers = "HTTP/1.1 200 OK\r\n" +
-				"Content-Type: text/html; charset=UTF-8\r\n" +
-				"Content-Length: " + bodyInBytes.length + "\r\n" +
-				"Connection: close\r\n\r\n";
+		if (!tokens[0].equals("GET")) {
+			methodNotAllowed.send(out);
+			return;
+		}
 		
-		out.write(headers.getBytes(StandardCharsets.UTF_8));
-		out.write(bodyInBytes);
-		out.flush();
+		String path = tokens[1];
+		
+		if ((path.equals("/") || path.equals("/index.html")) && response != null) {
+			response.send(out);
+		} else {
+			notFound.send(out);
+		}
+	}
+	
+	public HttpResponse getResponse() {
+		return response;
+	}
+	
+	public void setResponse(HttpResponse response) {
+		this.response = response;
 	}
 	
 }

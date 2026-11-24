@@ -9,16 +9,19 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
 import com.github.paweljanicki.javawebframework.http.HttpResponse;
+import com.github.paweljanicki.javawebframework.routing.Router;
 
 public class WebServer {
 	
-	private HttpResponse response;
+	private final Router router;
 	
 	private final HttpResponse badRequest;
 	private final HttpResponse methodNotAllowed;
 	private final HttpResponse notFound;
 	
 	public WebServer() {
+		router = new Router();
+		
 		badRequest = new HttpResponse(400, "Bad Request");
 		badRequest.setBody("<h1>400 Bad Request</h1>".getBytes(StandardCharsets.UTF_8));
 		
@@ -69,20 +72,20 @@ public class WebServer {
 		}
 		
 		String path = tokens[1];
+		String body = router.getRoute(path);
 		
-		if ((path.equals("/") || path.equals("/index.html")) && response != null) {
-			response.send(out);
-		} else {
+		if (body == null) {
 			notFound.send(out);
+			return;
 		}
+		
+		HttpResponse response = new HttpResponse(200, "OK");
+		response.setBody(body.getBytes(StandardCharsets.UTF_8));
+		response.send(out);
 	}
 	
-	public HttpResponse getResponse() {
-		return response;
-	}
-	
-	public void setResponse(HttpResponse response) {
-		this.response = response;
+	public Router getRouter() {
+		return router;
 	}
 	
 }

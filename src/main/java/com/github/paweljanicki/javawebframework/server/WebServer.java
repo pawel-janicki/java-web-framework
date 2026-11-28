@@ -7,7 +7,9 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.function.Function;
 
+import com.github.paweljanicki.javawebframework.http.HttpRequest;
 import com.github.paweljanicki.javawebframework.http.HttpResponse;
 import com.github.paweljanicki.javawebframework.routing.Router;
 
@@ -66,18 +68,25 @@ public class WebServer {
 			return;
 		}
 		
+		String method = tokens[0];
+		
 		if (!tokens[0].equals("GET")) {
 			methodNotAllowed.send(out);
 			return;
 		}
 		
 		String path = tokens[1];
-		String body = router.getRoute(path);
+		String version = tokens[2];
 		
-		if (body == null) {
+		Function<HttpRequest, String> handler = router.getRoute(path);
+		
+		if (handler == null) {
 			notFound.send(out);
 			return;
 		}
+		
+		HttpRequest request = new HttpRequest(method, path, version);
+		String body = handler.apply(request);
 		
 		HttpResponse response = new HttpResponse(200, "OK");
 		response.setBody(body.getBytes(StandardCharsets.UTF_8));

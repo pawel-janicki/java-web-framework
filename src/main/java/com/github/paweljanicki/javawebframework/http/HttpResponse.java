@@ -56,8 +56,8 @@ public class HttpResponse {
 		return headers;
 	}
 	
-	public void setHeader(String key, String value) {
-		headers.put(key, value);
+	public void setHeader(String name, String value) {
+		headers.put(name, value);
 	}
 	
 	public byte[] getBody() {

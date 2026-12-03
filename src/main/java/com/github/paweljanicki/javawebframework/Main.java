@@ -42,6 +42,7 @@ public class Main {
 					<!DOCTYPE html>
 					<html>
 					<head>
+						<link rel="stylesheet" href="style.css">
 						<title>Website</title>
 					</head>
 					<body>
@@ -65,6 +66,7 @@ public class Main {
 					<!DOCTYPE html>
 					<html>
 					<head>
+						<link rel="stylesheet" href="style.css">
 						<title>Website</title>
 					</head>
 					<body>

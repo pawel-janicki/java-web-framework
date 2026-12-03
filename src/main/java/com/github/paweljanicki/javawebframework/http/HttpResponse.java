@@ -21,7 +21,6 @@ public class HttpResponse {
 	
 	public void send(OutputStream out) throws IOException {
 		String formattedHeaders = "HTTP/1.1 " + statusCode + " " + statusMessage + "\r\n" +
-				"Content-Type: text/html; charset=UTF-8\r\n" +
 				"Content-Length: " + body.length + "\r\n" +
 				"Connection: close\r\n";
 		

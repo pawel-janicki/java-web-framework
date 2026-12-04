@@ -10,13 +10,18 @@ public class HttpRequest {
 	
 	private final Map<String, String> headers;
 	private final Map<String, String> queryParameters;
+	private final Map<String, String> postParameters;
 	
-	public HttpRequest(String method, String path, String version, Map<String, String> headers, Map<String, String> queryParameters) {
+	private final byte[] body;
+	
+	public HttpRequest(String method, String path, String version, Map<String, String> headers, Map<String, String> queryParameters, Map<String, String> postParameters, byte[] body) {
 		this.method = method;
 		this.path = path;
 		this.version = version;
-		this.headers = headers;
-		this.queryParameters = queryParameters;
+		this.headers = Map.copyOf(headers);
+		this.queryParameters = Map.copyOf(queryParameters);
+		this.postParameters = Map.copyOf(postParameters);
+		this.body = body.clone();
 	}
 	
 	public String getMethod() {
@@ -45,6 +50,18 @@ public class HttpRequest {
 	
 	public String getQueryParameter(String name) {
 		return queryParameters.get(name);
+	}
+	
+	public Map<String, String> getPostParameters() {
+		return postParameters;
+	}
+	
+	public String getPostParameter(String name) {
+		return postParameters.get(name);
+	}
+	
+	public byte[] getBody() {
+		return body.clone();
 	}
 	
 }

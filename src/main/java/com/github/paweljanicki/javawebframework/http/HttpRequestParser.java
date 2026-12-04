@@ -1,9 +1,9 @@
 package com.github.paweljanicki.javawebframework.http;
 
-import java.io.BufferedReader;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -12,9 +12,9 @@ import java.util.Map;
 public class HttpRequestParser {
 	
 	public static HttpRequest parse(InputStream inputStream) throws IOException {
-		BufferedReader in = new BufferedReader(new InputStreamReader(inputStream));
+		BufferedInputStream in = new BufferedInputStream(inputStream);
 		
-		String requestLine = in.readLine();
+		String requestLine = readLine(in);
 		if (requestLine == null)
 			return null;
 		
@@ -29,7 +29,7 @@ public class HttpRequestParser {
 		Map<String, String> headers = new HashMap<>();
 		
 		String line;
-		while ((line = in.readLine()) != null && !line.isEmpty()) {
+		while ((line = readLine(in)) != null && !line.isEmpty()) {
 			tokens = line.split(":", 2);
 			if (tokens.length != 2)
 				return null;
@@ -42,8 +42,8 @@ public class HttpRequestParser {
 			String[] parameters = path.split("\\?")[1].split("&");
 			path = path.split("\\?")[0];
 			
-			for (String queryParameter : parameters) {
-				tokens = queryParameter.split("=", 2);
+			for (String parameter : parameters) {
+				tokens = parameter.split("=", 2);
 				
 				String parameterName = URLDecoder.decode(tokens[0], StandardCharsets.UTF_8);
 				String parameterValue = null;
@@ -54,7 +54,58 @@ public class HttpRequestParser {
 			}
 		}
 		
-		return new HttpRequest(method, path, version, headers, queryParameters);
+		Map<String, String> postParameters = new HashMap<>();
+		
+		byte[] body = new byte[0];
+		
+		String contentLength = headers.get("content-length");
+		if (contentLength != null) {
+			int length = Integer.parseInt(contentLength);
+			if (length < 0)
+				return null;
+			
+			body = in.readNBytes(length);
+			if (body.length != length)
+				return null;
+			
+			String contentType = headers.get("content-type");
+			
+			if (method.equals("POST") && contentType != null && contentType.startsWith("application/x-www-form-urlencoded")) {
+				String content = new String(body, StandardCharsets.UTF_8);
+				
+				if (!content.isEmpty()) {
+					String[] parameters = content.split("&");
+					
+					for (String parameter : parameters) {
+						tokens = parameter.split("=", 2);
+						
+						String parameterName = URLDecoder.decode(tokens[0], StandardCharsets.UTF_8);
+						String parameterValue = null;
+						if (tokens.length == 2)
+							parameterValue = URLDecoder.decode(tokens[1], StandardCharsets.UTF_8);
+						
+						postParameters.put(parameterName, parameterValue);
+					}
+				}
+			}
+		}
+		
+		return new HttpRequest(method, path, version, headers, queryParameters, postParameters, body);
+	}
+	
+	private static String readLine(InputStream in) throws IOException {
+		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+		
+		int inputByte;
+		while ((inputByte = in.read()) != -1) {
+			if ((char) inputByte == '\n')
+				return buffer.toString(StandardCharsets.UTF_8);
+			
+			if ((char) inputByte != '\r')
+				buffer.write(inputByte);
+		}
+		
+		return null;
 	}
 	
 }

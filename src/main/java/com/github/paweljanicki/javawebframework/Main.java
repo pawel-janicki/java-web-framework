@@ -21,8 +21,8 @@ public class Main {
 				System.out.println(parameter.getKey() + " = " + parameter.getValue());
 			}
 			
-			String name = request.getQueryParameter("name");
-			String age = request.getQueryParameter("age");
+			String name = request.getPostParameter("name");
+			String age = request.getPostParameter("age");
 			
 			String message = "";
 			
@@ -48,7 +48,7 @@ public class Main {
 					<body>
 						<h1>Hello World!</h1>
 						<a href="test.html">Click me!</a>
-						<form method="GET">
+						<form method="POST">
 							<input type="text" name="name"><br>
 							<input type="number" name="age"><br>
 							<input type="submit">

@@ -17,6 +17,7 @@ public class HttpResponse {
 	public HttpResponse(int statusCode, String statusMessage) {
 		this.statusCode = statusCode;
 		this.statusMessage = statusMessage;
+		this.body = new byte[0];
 	}
 	
 	public void send(OutputStream out) throws IOException {
@@ -65,6 +66,19 @@ public class HttpResponse {
 	
 	public void setBody(byte[] body) {
 		this.body = body;
+	}
+	
+	public static HttpResponse html(String content) {
+		HttpResponse response = new HttpResponse(200, "OK");
+		response.setHeader("Content-Type", "text/html; charset=UTF-8");
+		response.setBody(content.getBytes(StandardCharsets.UTF_8));
+		return response;
+	}
+	
+	public static HttpResponse redirect(String location) {
+		HttpResponse response = new HttpResponse(303, "See Other");
+		response.setHeader("Location", location);
+		return response;
 	}
 	
 }

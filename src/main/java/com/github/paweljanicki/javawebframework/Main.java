@@ -3,6 +3,7 @@ package com.github.paweljanicki.javawebframework;
 import java.io.IOException;
 import java.util.Map.Entry;
 
+import com.github.paweljanicki.javawebframework.http.HttpResponse;
 import com.github.paweljanicki.javawebframework.server.WebServer;
 
 public class Main {
@@ -38,7 +39,7 @@ public class Main {
 				}
 			}
 			
-			return """
+			return HttpResponse.html("""
 					<!DOCTYPE html>
 					<html>
 					<head>
@@ -56,13 +57,16 @@ public class Main {
 						""" + message + """
 					</body>
 					</html>
-					""";
+					""");
 		});
 		
 		server.getRouter().addRoute("/test.html", (request) -> {
 			System.out.println(request.getMethod() + " " + request.getPath() + " " + request.getVersion());
 			
-			return """
+			if (request.getMethod().equals("POST"))
+				return HttpResponse.redirect("/");
+			
+			return HttpResponse.html("""
 					<!DOCTYPE html>
 					<html>
 					<head>
@@ -71,10 +75,12 @@ public class Main {
 					</head>
 					<body>
 						<h1>Test</h1>
-						<a href="/">Go back</a>
+						<form method="POST">
+							<input type="submit" value="Go back">
+						</form>
 					</body>
 					</html>
-					""";
+					""");
 		});
 		
 		server.start(8080);

@@ -69,36 +69,34 @@ public class WebServer {
 			return;
 		}
 		
-		Function<HttpRequest, String> handler = router.getRoute(request.getPath());
-		
-		byte[] body = null;
+		Function<HttpRequest, HttpResponse> handler = router.getRoute(request.getPath());
 		
 		if (handler != null) {
-			body = handler.apply(request).getBytes(StandardCharsets.UTF_8);
+			HttpResponse response = handler.apply(request);
+			response.send(out);
 		} else {
 			try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(request.getPath().substring(1))) {
-				if (inputStream != null)
-					body = inputStream.readAllBytes();
+				if (inputStream == null) {
+					notFound.send(out);
+					return;
+				}
+				
+				byte[] body = inputStream.readAllBytes();
+				
+				String extension = request.getPath().substring(request.getPath().lastIndexOf('.') + 1).toLowerCase();
+				if (request.getPath().equals("/"))
+					extension = "html";
+				
+				String contentType = MIME_TYPES.get(extension);
+				if (contentType == null)
+					contentType = "application/octet-stream";
+				
+				HttpResponse response = new HttpResponse(200, "OK");
+				response.setHeader("Content-Type", contentType);
+				response.setBody(body);
+				response.send(out);
 			}
 		}
-		
-		if (body == null) {
-			notFound.send(out);
-			return;
-		}
-		
-		String extension = request.getPath().substring(request.getPath().lastIndexOf('.') + 1).toLowerCase();
-		if (request.getPath().equals("/"))
-			extension = "html";
-		
-		String contentType = MIME_TYPES.get(extension);
-		if (contentType == null)
-			contentType = "application/octet-stream";
-		
-		HttpResponse response = new HttpResponse(200, "OK");
-		response.setHeader("Content-Type", contentType);
-		response.setBody(body);
-		response.send(out);
 	}
 	
 	public Router getRouter() {

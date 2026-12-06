@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -29,19 +28,8 @@ public class WebServer {
 	
 	private final Router router;
 	
-	private final HttpResponse badRequest;
-	private final HttpResponse notFound;
-	
 	public WebServer() {
 		router = new Router();
-		
-		badRequest = new HttpResponse(400, "Bad Request");
-		badRequest.setHeader("Content-Type", "text/html; charset=UTF-8");
-		badRequest.setBody("<h1>400 Bad Request</h1>".getBytes(StandardCharsets.UTF_8));
-		
-		notFound = new HttpResponse(404, "Not Found");
-		notFound.setHeader("Content-Type", "text/html; charset=UTF-8");
-		notFound.setBody("<h1>404 Not Found</h1>".getBytes(StandardCharsets.UTF_8));
 	}
 	
 	public void start(int port) throws IOException {
@@ -65,7 +53,7 @@ public class WebServer {
 		HttpRequest request = HttpRequestParser.parse(client.getInputStream());
 		
 		if (request == null) {
-			badRequest.send(out);
+			HttpResponse.badRequest().send(out, true);
 			return;
 		}
 		
@@ -73,11 +61,11 @@ public class WebServer {
 		
 		if (handler != null) {
 			HttpResponse response = handler.apply(request);
-			response.send(out);
+			response.send(out, !request.getMethod().equals("HEAD"));
 		} else {
 			try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(request.getPath().substring(1))) {
 				if (inputStream == null) {
-					notFound.send(out);
+					HttpResponse.notFound().send(out, !request.getMethod().equals("HEAD"));
 					return;
 				}
 				
@@ -94,7 +82,7 @@ public class WebServer {
 				HttpResponse response = new HttpResponse(200, "OK");
 				response.setHeader("Content-Type", contentType);
 				response.setBody(body);
-				response.send(out);
+				response.send(out, !request.getMethod().equals("HEAD"));
 			}
 		}
 	}

@@ -20,7 +20,7 @@ public class HttpResponse {
 		this.body = new byte[0];
 	}
 	
-	public void send(OutputStream out) throws IOException {
+	public void send(OutputStream out, boolean sendBody) throws IOException {
 		String formattedHeaders = "HTTP/1.1 " + statusCode + " " + statusMessage + "\r\n" +
 				"Content-Length: " + body.length + "\r\n" +
 				"Connection: close\r\n";
@@ -32,7 +32,8 @@ public class HttpResponse {
 		formattedHeaders += "\r\n";
 		
 		out.write(formattedHeaders.getBytes(StandardCharsets.UTF_8));
-		out.write(body);
+		if (sendBody)
+			out.write(body);
 		out.flush();
 	}
 	
@@ -68,6 +69,13 @@ public class HttpResponse {
 		this.body = body;
 	}
 	
+	public static HttpResponse text(String content) {
+		HttpResponse response = new HttpResponse(200, "OK");
+		response.setHeader("Content-Type", "text/plain; charset=UTF-8");
+		response.setBody(content.getBytes(StandardCharsets.UTF_8));
+		return response;
+	}
+	
 	public static HttpResponse html(String content) {
 		HttpResponse response = new HttpResponse(200, "OK");
 		response.setHeader("Content-Type", "text/html; charset=UTF-8");
@@ -78,6 +86,20 @@ public class HttpResponse {
 	public static HttpResponse redirect(String location) {
 		HttpResponse response = new HttpResponse(303, "See Other");
 		response.setHeader("Location", location);
+		return response;
+	}
+	
+	public static HttpResponse notFound() {
+		HttpResponse response = new HttpResponse(404, "Not Found");
+		response.setHeader("Content-Type", "text/html; charset=UTF-8");
+		response.setBody("<h1>404 Not Found</h1>".getBytes(StandardCharsets.UTF_8));
+		return response;
+	}
+	
+	public static HttpResponse badRequest() {
+		HttpResponse response = new HttpResponse(400, "Bad Request");
+		response.setHeader("Content-Type", "text/html; charset=UTF-8");
+		response.setBody("<h1>400 Bad Request</h1>".getBytes(StandardCharsets.UTF_8));
 		return response;
 	}
 	

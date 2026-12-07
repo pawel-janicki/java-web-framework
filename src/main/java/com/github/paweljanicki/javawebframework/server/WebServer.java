@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -26,10 +28,38 @@ public class WebServer {
 			Map.entry("svg",  "image/svg+xml")
 	);
 	
+	private static final List<String> ALLOWED_METHODS = List.of(
+			"GET",
+			"POST",
+			"HEAD"
+	);
+	
 	private final Router router;
+	private final Map<Integer, Function<HttpRequest, HttpResponse>> errorHandlers = new HashMap<>();
 	
 	public WebServer() {
 		router = new Router();
+		
+		setErrorHandler(400, (request) -> {
+			return HttpResponse.html(400, "Bad Request", "<h1>400 Bad Request</h1>");
+		});
+		
+		setErrorHandler(404, (request) -> {
+			return HttpResponse.html(404, "Not Found", "<h1>404 Not Found</h1>");
+		});
+		
+		setErrorHandler(405, (request) -> {
+			String allow = "";
+			for (int i = 0; i < ALLOWED_METHODS.size(); i++) {
+				allow += ALLOWED_METHODS.get(i);
+				if (i < ALLOWED_METHODS.size() - 1)
+					allow += ", ";
+			}
+			
+			HttpResponse response = HttpResponse.html(405, "Method Not Allowed", "<h1>405 Method Not Allowed</h1>");
+			response.setHeader("Allow", allow);
+			return response;
+		});
 	}
 	
 	public void start(int port) throws IOException {
@@ -53,7 +83,12 @@ public class WebServer {
 		HttpRequest request = HttpRequestParser.parse(client.getInputStream());
 		
 		if (request == null) {
-			HttpResponse.badRequest().send(out, true);
+			getErrorResponse(400, request).send(out, true);
+			return;
+		}
+		
+		if (!ALLOWED_METHODS.contains(request.getMethod())) {
+			getErrorResponse(405, request).send(out, true);
 			return;
 		}
 		
@@ -65,7 +100,7 @@ public class WebServer {
 		} else {
 			try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(request.getPath().substring(1))) {
 				if (inputStream == null) {
-					HttpResponse.notFound().send(out, !request.getMethod().equals("HEAD"));
+					getErrorResponse(404, request).send(out, !request.getMethod().equals("HEAD"));
 					return;
 				}
 				
@@ -87,8 +122,21 @@ public class WebServer {
 		}
 	}
 	
+	private HttpResponse getErrorResponse(int statusCode, HttpRequest request) {
+		Function<HttpRequest, HttpResponse> handler = errorHandlers.get(statusCode);
+		
+		if (handler == null)
+			return HttpResponse.html(statusCode, "", "<h1>" + statusCode + " Error</h1>");
+		
+		return handler.apply(request);
+	}
+	
 	public Router getRouter() {
 		return router;
+	}
+	
+	public void setErrorHandler(int statusCode, Function<HttpRequest, HttpResponse> handler) {
+		errorHandlers.put(statusCode, handler);
 	}
 	
 }

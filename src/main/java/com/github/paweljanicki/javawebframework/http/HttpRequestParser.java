@@ -11,7 +11,7 @@ import java.util.Map;
 
 public class HttpRequestParser {
 	
-	public static HttpRequest parse(InputStream inputStream) throws IOException {
+	public static HttpRequest parse(InputStream inputStream, int maxBodySize) throws IOException {
 		BufferedInputStream in = new BufferedInputStream(inputStream);
 		
 		String requestLine = readLine(in);
@@ -60,9 +60,18 @@ public class HttpRequestParser {
 		
 		String contentLength = headers.get("content-length");
 		if (contentLength != null) {
-			int length = Integer.parseInt(contentLength);
+			int length;
+			try {
+				length = Integer.parseInt(contentLength);
+			} catch (NumberFormatException e) {
+				return null;
+			}
+			
 			if (length < 0)
 				return null;
+			
+			if (length > maxBodySize)
+				throw new ContentTooLargeException();
 			
 			body = in.readNBytes(length);
 			if (body.length != length)

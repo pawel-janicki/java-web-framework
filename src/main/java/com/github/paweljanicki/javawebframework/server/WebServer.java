@@ -13,6 +13,7 @@ import java.util.function.Function;
 import com.github.paweljanicki.javawebframework.http.HttpRequest;
 import com.github.paweljanicki.javawebframework.http.HttpRequestParser;
 import com.github.paweljanicki.javawebframework.http.HttpResponse;
+import com.github.paweljanicki.javawebframework.http.ContentTooLargeException;
 import com.github.paweljanicki.javawebframework.routing.Router;
 
 public class WebServer {
@@ -37,6 +38,9 @@ public class WebServer {
 	private final Router router;
 	private final Map<Integer, Function<HttpRequest, HttpResponse>> errorHandlers = new HashMap<>();
 	
+	private int timeout = 5000;
+	private int maxRequestBodySize = 1024 * 1024;
+	
 	public WebServer() {
 		router = new Router();
 		
@@ -60,6 +64,10 @@ public class WebServer {
 			response.setHeader("Allow", allow);
 			return response;
 		});
+		
+		setErrorHandler(413, (request) -> {
+			return HttpResponse.html(413, "Content Too Large", "<h1>413 Content Too Large</h1>");
+		});
 	}
 	
 	public void start(int port) throws IOException {
@@ -70,6 +78,7 @@ public class WebServer {
 				Socket clientSocket = serverSocket.accept();
 				
 				try (clientSocket) {
+					clientSocket.setSoTimeout(timeout);
 					handleClient(clientSocket);
 				} catch (IOException e) {
 					System.err.println("[ERROR] >> Failed to handle client: " + e.getMessage());
@@ -80,7 +89,14 @@ public class WebServer {
 	
 	private void handleClient(Socket client) throws IOException {
 		OutputStream out = client.getOutputStream();
-		HttpRequest request = HttpRequestParser.parse(client.getInputStream());
+		HttpRequest request;
+		
+		try {
+			request = HttpRequestParser.parse(client.getInputStream(), maxRequestBodySize);
+		} catch (ContentTooLargeException e) {
+			getErrorResponse(413, null).send(out, true);
+			return;
+		}
 		
 		if (request == null) {
 			getErrorResponse(400, request).send(out, true);
@@ -137,6 +153,28 @@ public class WebServer {
 	
 	public void setErrorHandler(int statusCode, Function<HttpRequest, HttpResponse> handler) {
 		errorHandlers.put(statusCode, handler);
+	}
+	
+	public int getTimeout() {
+		return timeout;
+	}
+	
+	public void setTimeout(int timeout) {
+		if (timeout < 0)
+			throw new IllegalArgumentException("Timeout can't be negative");
+		
+		this.timeout = timeout;
+	}
+	
+	public int getMaxRequestBodySize() {
+		return maxRequestBodySize;
+	}
+	
+	public void setMaxRequestBodySize(int maxRequestBodySize) {
+		if (maxRequestBodySize < 0)
+			throw new IllegalArgumentException("Maximum request body size can't be negative");
+		
+		this.maxRequestBodySize = maxRequestBodySize;
 	}
 	
 }

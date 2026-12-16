@@ -3,6 +3,7 @@ package com.github.paweljanicki.javawebframework;
 import java.io.IOException;
 import java.util.Map.Entry;
 
+import com.github.paweljanicki.javawebframework.html.HtmlUtils;
 import com.github.paweljanicki.javawebframework.http.HttpResponse;
 import com.github.paweljanicki.javawebframework.server.WebServer;
 
@@ -54,7 +55,7 @@ public class Main {
 							<input type="number" name="age"><br>
 							<input type="submit">
 						</form><br>
-						""" + message + """
+						""" + HtmlUtils.escape(message) + """
 					</body>
 					</html>
 					""");

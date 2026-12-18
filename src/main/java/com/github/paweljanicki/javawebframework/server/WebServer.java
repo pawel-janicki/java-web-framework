@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +72,10 @@ public class WebServer {
 		setErrorHandler(413, (request) -> {
 			return HttpResponse.html(413, "Content Too Large", "<h1>413 Content Too Large</h1>");
 		});
+		
+		setErrorHandler(500, (request) -> {
+			return HttpResponse.html(500, "Internal Server Error", "<h1>500 Internal Server Error</h1>");
+		});
 	}
 	
 	public void start(int port) throws IOException {
@@ -84,6 +90,8 @@ public class WebServer {
 					try (clientSocket) {
 						clientSocket.setSoTimeout(timeout);
 						handleClient(clientSocket);
+					} catch (SocketTimeoutException | SocketException e) {
+					
 					} catch (Exception e) {
 						System.err.println("[ERROR] >> Failed to handle client: " + e.getMessage());
 					}
@@ -94,53 +102,56 @@ public class WebServer {
 	
 	private void handleClient(Socket client) throws IOException {
 		OutputStream out = client.getOutputStream();
-		HttpRequest request;
+		HttpRequest request = null;
+		HttpResponse response;
 		
 		try {
 			request = HttpRequestParser.parse(client.getInputStream(), maxRequestBodySize);
-		} catch (ContentTooLargeException e) {
-			getErrorResponse(413, null).send(out, true);
-			return;
-		}
-		
-		if (request == null) {
-			getErrorResponse(400, request).send(out, true);
-			return;
-		}
-		
-		if (!ALLOWED_METHODS.contains(request.getMethod())) {
-			getErrorResponse(405, request).send(out, true);
-			return;
-		}
-		
-		Function<HttpRequest, HttpResponse> handler = router.getRoute(request.getPath());
-		
-		if (handler != null) {
-			HttpResponse response = handler.apply(request);
-			response.send(out, !request.getMethod().equals("HEAD"));
-		} else {
-			try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(request.getPath().substring(1))) {
-				if (inputStream == null) {
-					getErrorResponse(404, request).send(out, !request.getMethod().equals("HEAD"));
-					return;
+			
+			if (request == null) {
+				response = getErrorResponse(400, request);
+			} else if (!ALLOWED_METHODS.contains(request.getMethod())) {
+				response = getErrorResponse(405, request);
+			} else {
+				Function<HttpRequest, HttpResponse> handler = router.getRoute(request.getPath());
+				
+				if (handler != null) {
+					response = handler.apply(request);
+				} else {
+					try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(request.getPath().substring(1))) {
+						if (inputStream == null) {
+							response = getErrorResponse(404, request);
+						} else {
+							byte[] body = inputStream.readAllBytes();
+							
+							String extension = request.getPath().substring(request.getPath().lastIndexOf('.') + 1).toLowerCase();
+							if (request.getPath().equals("/"))
+								extension = "html";
+							
+							String contentType = MIME_TYPES.get(extension);
+							if (contentType == null)
+								contentType = "application/octet-stream";
+							
+							response = new HttpResponse(200, "OK");
+							response.setHeader("Content-Type", contentType);
+							response.setBody(body);
+						}
+					}
 				}
-				
-				byte[] body = inputStream.readAllBytes();
-				
-				String extension = request.getPath().substring(request.getPath().lastIndexOf('.') + 1).toLowerCase();
-				if (request.getPath().equals("/"))
-					extension = "html";
-				
-				String contentType = MIME_TYPES.get(extension);
-				if (contentType == null)
-					contentType = "application/octet-stream";
-				
-				HttpResponse response = new HttpResponse(200, "OK");
-				response.setHeader("Content-Type", contentType);
-				response.setBody(body);
-				response.send(out, !request.getMethod().equals("HEAD"));
 			}
+		} catch (SocketTimeoutException | SocketException e) {
+			throw e;
+		} catch (ContentTooLargeException e) {
+			response = getErrorResponse(413, null);
+		} catch (Exception e) {
+			System.err.println("[ERROR] >> Failed to handle client: " + e.getMessage());
+			e.printStackTrace();
+			
+			response = getErrorResponse(500, request);
 		}
+		
+		boolean sendBody = request == null || !"HEAD".equals(request.getMethod());
+		response.send(out, sendBody);
 	}
 	
 	private HttpResponse getErrorResponse(int statusCode, HttpRequest request) {

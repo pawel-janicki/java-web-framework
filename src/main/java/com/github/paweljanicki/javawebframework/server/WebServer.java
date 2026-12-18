@@ -8,6 +8,8 @@ import java.net.Socket;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Function;
 
 import com.github.paweljanicki.javawebframework.http.HttpRequest;
@@ -71,18 +73,21 @@ public class WebServer {
 	}
 	
 	public void start(int port) throws IOException {
-		try (ServerSocket serverSocket = new ServerSocket(port)) {
+		try (ServerSocket serverSocket = new ServerSocket(port);
+			ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
 			System.out.println("[INFO] >> Server started on port '" + port + "'");
 			
 			while (true) {
 				Socket clientSocket = serverSocket.accept();
 				
-				try (clientSocket) {
-					clientSocket.setSoTimeout(timeout);
-					handleClient(clientSocket);
-				} catch (IOException e) {
-					System.err.println("[ERROR] >> Failed to handle client: " + e.getMessage());
-				}
+				executor.submit(() -> {
+					try (clientSocket) {
+						clientSocket.setSoTimeout(timeout);
+						handleClient(clientSocket);
+					} catch (Exception e) {
+						System.err.println("[ERROR] >> Failed to handle client: " + e.getMessage());
+					}
+				});
 			}
 		}
 	}

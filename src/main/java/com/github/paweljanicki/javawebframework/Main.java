@@ -1,7 +1,6 @@
 package com.github.paweljanicki.javawebframework;
 
 import java.io.IOException;
-import java.util.Map.Entry;
 
 import com.github.paweljanicki.javawebframework.html.HtmlUtils;
 import com.github.paweljanicki.javawebframework.http.HttpResponse;
@@ -13,16 +12,6 @@ public class Main {
 		WebServer server = new WebServer();
 		
 		server.getRouter().addRoute("/", (request) -> {
-			System.out.println(request.getMethod() + " " + request.getPath() + " " + request.getVersion());
-			
-			for (Entry<String, String> header : request.getHeaders().entrySet()) {
-				System.out.println(header.getKey() + ": " + header.getValue());
-			}
-			
-			for (Entry<String, String> parameter : request.getQueryParameters().entrySet()) {
-				System.out.println(parameter.getKey() + " = " + parameter.getValue());
-			}
-			
 			String name = request.getPostParameter("name");
 			String age = request.getPostParameter("age");
 			
@@ -62,10 +51,14 @@ public class Main {
 		});
 		
 		server.getRouter().addRoute("/test.html", (request) -> {
-			System.out.println(request.getMethod() + " " + request.getPath() + " " + request.getVersion());
-			
 			if (request.getMethod().equals("POST"))
 				return HttpResponse.redirect("/");
+			
+			try {
+				Thread.sleep(5000);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
 			
 			return HttpResponse.html("""
 					<!DOCTYPE html>

@@ -7,6 +7,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,8 @@ public class WebServer {
 			"POST",
 			"HEAD"
 	);
+	
+	private static final String STATIC_FILES_DIRECTORY_NAME = "public";
 	
 	private final Router router;
 	private final Map<Integer, Function<HttpRequest, HttpResponse>> errorHandlers = new HashMap<>();
@@ -118,23 +121,30 @@ public class WebServer {
 				if (handler != null) {
 					response = handler.apply(request);
 				} else {
-					try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(request.getPath().substring(1))) {
-						if (inputStream == null) {
-							response = getErrorResponse(404, request);
-						} else {
-							byte[] body = inputStream.readAllBytes();
-							
-							String extension = request.getPath().substring(request.getPath().lastIndexOf('.') + 1).toLowerCase();
-							if (request.getPath().equals("/"))
-								extension = "html";
-							
-							String contentType = MIME_TYPES.get(extension);
-							if (contentType == null)
-								contentType = "application/octet-stream";
-							
-							response = new HttpResponse(200, "OK");
-							response.setHeader("Content-Type", contentType);
-							response.setBody(body);
+					String filePath = STATIC_FILES_DIRECTORY_NAME + request.getPath().replace('\\', '/');
+					if (request.getPath().equals("/"))
+						filePath = STATIC_FILES_DIRECTORY_NAME + "/index.html";
+					
+					Path normalizedPath = Path.of(filePath).normalize();
+					
+					if (!normalizedPath.startsWith(STATIC_FILES_DIRECTORY_NAME) || filePath.endsWith("/")) {
+						response = getErrorResponse(404, request);
+					} else {
+						try (InputStream inputStream = getClass().getClassLoader().getResourceAsStream(normalizedPath.toString().replace('\\', '/'))) {
+							if (inputStream == null) {
+								response = getErrorResponse(404, request);
+							} else {
+								String extension = filePath.substring(filePath.lastIndexOf('.') + 1).toLowerCase();
+								String contentType = MIME_TYPES.get(extension);
+								if (contentType == null)
+									contentType = "application/octet-stream";
+								
+								byte[] body = inputStream.readAllBytes();
+								
+								response = new HttpResponse(200, "OK");
+								response.setHeader("Content-Type", contentType);
+								response.setBody(body);
+							}
 						}
 					}
 				}

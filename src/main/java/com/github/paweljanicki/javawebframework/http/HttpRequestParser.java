@@ -23,7 +23,7 @@ public class HttpRequestParser {
 			return null;
 		
 		String method = tokens[0];
-		String path = tokens[1];
+		String path = URLDecoder.decode(tokens[1], StandardCharsets.UTF_8);
 		String version = tokens[2];
 		
 		Map<String, String> headers = new HashMap<>();

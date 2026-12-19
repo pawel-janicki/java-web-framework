@@ -38,7 +38,7 @@ public class Main {
 					</head>
 					<body>
 						<h1>Hello World!</h1>
-						<a href="test.html">Click me!</a>
+						<a href="test">Click me!</a>
 						<form method="POST">
 							<input type="text" name="name"><br>
 							<input type="number" name="age"><br>
@@ -50,7 +50,7 @@ public class Main {
 					""");
 		});
 		
-		server.getRouter().addRoute("/test.html", (request) -> {
+		server.getRouter().addRoute("/test", (request) -> {
 			if (request.getMethod().equals("POST"))
 				return HttpResponse.redirect("/");
 			

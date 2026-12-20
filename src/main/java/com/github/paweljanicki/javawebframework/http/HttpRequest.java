@@ -11,16 +11,18 @@ public class HttpRequest {
 	private final Map<String, String> headers;
 	private final Map<String, String> queryParameters;
 	private final Map<String, String> postParameters;
+	private final Map<String, String> cookies;
 	
 	private final byte[] body;
 	
-	public HttpRequest(String method, String path, String version, Map<String, String> headers, Map<String, String> queryParameters, Map<String, String> postParameters, byte[] body) {
+	public HttpRequest(String method, String path, String version, Map<String, String> headers, Map<String, String> queryParameters, Map<String, String> postParameters, Map<String, String> cookies, byte[] body) {
 		this.method = method;
 		this.path = path;
 		this.version = version;
 		this.headers = Map.copyOf(headers);
 		this.queryParameters = Map.copyOf(queryParameters);
 		this.postParameters = Map.copyOf(postParameters);
+		this.cookies = Map.copyOf(cookies);
 		this.body = body.clone();
 	}
 	
@@ -58,6 +60,14 @@ public class HttpRequest {
 	
 	public String getPostParameter(String name) {
 		return postParameters.get(name);
+	}
+	
+	public Map<String, String> getCookies() {
+		return cookies;
+	}
+	
+	public String getCookie(String name) {
+		return cookies.get(name);
 	}
 	
 	public byte[] getBody() {

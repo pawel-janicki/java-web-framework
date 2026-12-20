@@ -3,7 +3,9 @@ package com.github.paweljanicki.javawebframework.http;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -12,6 +14,7 @@ public class HttpResponse {
 	private int statusCode;
 	private String statusMessage;
 	private final Map<String, String> headers = new HashMap<>();
+	private final List<Cookie> cookies = new ArrayList<>();
 	private byte[] body;
 	
 	public HttpResponse(int statusCode, String statusMessage) {
@@ -27,6 +30,10 @@ public class HttpResponse {
 		
 		for (Entry<String, String> header : headers.entrySet()) {
 			formattedHeaders += header.getKey() + ": " + header.getValue() + "\r\n";
+		}
+		
+		for (Cookie cookie : cookies) {
+			formattedHeaders += "Set-Cookie: " + cookie.toHeader() + "\r\n";
 		}
 		
 		formattedHeaders += "\r\n";
@@ -59,6 +66,14 @@ public class HttpResponse {
 	
 	public void setHeader(String name, String value) {
 		headers.put(name, value);
+	}
+	
+	public List<Cookie> getCookies() {
+		return cookies;
+	}
+	
+	public void addCookie(Cookie cookie) {
+		cookies.add(cookie);
 	}
 	
 	public byte[] getBody() {

@@ -27,6 +27,7 @@ public class HttpRequestParser {
 		String version = tokens[2];
 		
 		Map<String, String> headers = new HashMap<>();
+		Map<String, String> cookies = new HashMap<>();
 		
 		String line;
 		while ((line = readLine(in)) != null && !line.isEmpty()) {
@@ -34,7 +35,23 @@ public class HttpRequestParser {
 			if (tokens.length != 2)
 				return null;
 			
-			headers.put(tokens[0].trim().toLowerCase(), tokens[1].trim());
+			if (tokens[0].trim().toLowerCase().equals("cookie")) {
+				String[] requsetCookies = tokens[1].trim().split(";");
+				
+				for (String cookie : requsetCookies) {
+					String[] cookieTokens = cookie.trim().split("=", 2);
+					
+					if (cookieTokens.length != 2)
+						return null;
+					
+					String name = cookieTokens[0].trim();
+					String value = URLDecoder.decode(cookieTokens[1].trim(), StandardCharsets.UTF_8);
+					
+					cookies.put(name, value);
+				}
+			} else {
+				headers.put(tokens[0].trim().toLowerCase(), tokens[1].trim());
+			}
 		}
 		
 		Map<String, String> queryParameters = new HashMap<>();
@@ -99,7 +116,7 @@ public class HttpRequestParser {
 			}
 		}
 		
-		return new HttpRequest(method, path, version, headers, queryParameters, postParameters, body);
+		return new HttpRequest(method, path, version, headers, queryParameters, postParameters, cookies, body);
 	}
 	
 	private static String readLine(InputStream in) throws IOException {

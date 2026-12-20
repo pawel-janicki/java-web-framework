@@ -45,12 +45,22 @@ public class HttpRequestParser {
 						return null;
 					
 					String name = cookieTokens[0].trim();
+					
+					if (!HttpUtils.isCookieValid(name, cookieTokens[1].trim()))
+						return null;
+					
 					String value = URLDecoder.decode(cookieTokens[1].trim(), StandardCharsets.UTF_8);
 					
 					cookies.put(name, value);
 				}
 			} else {
-				headers.put(tokens[0].trim().toLowerCase(), tokens[1].trim());
+				String name = tokens[0].trim().toLowerCase();
+				String value = tokens[1].trim();
+				
+				if (!HttpUtils.isHeaderValid(name, value))
+					return null;
+				
+				headers.put(name, value);
 			}
 		}
 		

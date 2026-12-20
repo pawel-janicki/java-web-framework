@@ -53,6 +53,7 @@ public class Main {
 							<input type="submit">
 						</form><br>
 						""" + HtmlUtils.escape(message) + """
+						<br>
 						""" + HtmlUtils.escape(String.valueOf(website_visits)) + """
 						<br>
 						""" + HtmlUtils.escape(request.getCookie("test_cookie")) + """

@@ -42,6 +42,9 @@ public class Cookie {
 	}
 	
 	public void setName(String name) {
+		if (!HttpUtils.isCookieValid(name, value))
+			return;
+		
 		this.name = name;
 	}
 	
@@ -50,6 +53,9 @@ public class Cookie {
 	}
 	
 	public void setValue(String value) {
+		if (value == null || !HttpUtils.isCookieValid(name, URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20")))
+			return;
+		
 		this.value = value;
 	}
 	

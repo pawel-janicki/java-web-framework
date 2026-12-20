@@ -65,6 +65,9 @@ public class HttpResponse {
 	}
 	
 	public void setHeader(String name, String value) {
+		if (!HttpUtils.isHeaderValid(name, value))
+			return;
+		
 		headers.put(name, value);
 	}
 	

@@ -1,6 +1,5 @@
 package com.github.paweljanicki.javawebframework.http;
 
-import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,16 +10,14 @@ import java.util.Map;
 
 public class HttpRequestParser {
 	
-	public static HttpRequest parse(InputStream inputStream, int maxBodySize) throws IOException {
-		BufferedInputStream in = new BufferedInputStream(inputStream);
-		
+	public static HttpRequest parse(InputStream in, int maxBodySize) throws IOException {
 		String requestLine = readLine(in);
 		if (requestLine == null)
 			return null;
 		
 		String[] tokens = requestLine.split(" ");
 		if (tokens.length != 3)
-			return null;
+			throw new BadRequestException();
 		
 		String method = tokens[0];
 		String path = URLDecoder.decode(tokens[1], StandardCharsets.UTF_8);
@@ -30,10 +27,18 @@ public class HttpRequestParser {
 		Map<String, String> cookies = new HashMap<>();
 		
 		String line;
-		while ((line = readLine(in)) != null && !line.isEmpty()) {
+		while (true) {
+			line = readLine(in);
+			
+			if (line == null)
+				throw new BadRequestException();
+			
+			if (line.isEmpty())
+				break;
+			
 			tokens = line.split(":", 2);
 			if (tokens.length != 2)
-				return null;
+				throw new BadRequestException();
 			
 			if (tokens[0].trim().toLowerCase().equals("cookie")) {
 				String[] requsetCookies = tokens[1].trim().split(";");
@@ -42,12 +47,12 @@ public class HttpRequestParser {
 					String[] cookieTokens = cookie.trim().split("=", 2);
 					
 					if (cookieTokens.length != 2)
-						return null;
+						throw new BadRequestException();
 					
 					String name = cookieTokens[0].trim();
 					
 					if (!HttpUtils.isCookieValid(name, cookieTokens[1].trim()))
-						return null;
+						throw new BadRequestException();
 					
 					String value = URLDecoder.decode(cookieTokens[1].trim(), StandardCharsets.UTF_8);
 					
@@ -58,11 +63,18 @@ public class HttpRequestParser {
 				String value = tokens[1].trim();
 				
 				if (!HttpUtils.isHeaderValid(name, value))
-					return null;
+					throw new BadRequestException();
+				
+				if (name.equals("content-length") && headers.containsKey("content-length"))
+					throw new BadRequestException();
 				
 				headers.put(name, value);
 			}
 		}
+		
+		String transferEncoding = headers.get("transfer-encoding");
+		if (transferEncoding != null)
+			throw new UnsupportedTransferEncodingException();
 		
 		Map<String, String> queryParameters = new HashMap<>();
 		if (path.contains("?")) {
@@ -91,18 +103,18 @@ public class HttpRequestParser {
 			try {
 				length = Integer.parseInt(contentLength);
 			} catch (NumberFormatException e) {
-				return null;
+				throw new BadRequestException();
 			}
 			
 			if (length < 0)
-				return null;
+				throw new BadRequestException();
 			
 			if (length > maxBodySize)
 				throw new ContentTooLargeException();
 			
 			body = in.readNBytes(length);
 			if (body.length != length)
-				return null;
+				throw new BadRequestException();
 			
 			String contentType = headers.get("content-type");
 			
@@ -141,7 +153,10 @@ public class HttpRequestParser {
 				buffer.write(inputByte);
 		}
 		
-		return null;
+		if (buffer.size() == 0)
+			return null;
+		
+		throw new BadRequestException();
 	}
 	
 }

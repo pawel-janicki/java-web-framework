@@ -1,5 +1,6 @@
 package com.github.paweljanicki.javawebframework.server;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -18,6 +19,8 @@ import java.util.function.Function;
 import com.github.paweljanicki.javawebframework.http.HttpRequest;
 import com.github.paweljanicki.javawebframework.http.HttpRequestParser;
 import com.github.paweljanicki.javawebframework.http.HttpResponse;
+import com.github.paweljanicki.javawebframework.http.UnsupportedTransferEncodingException;
+import com.github.paweljanicki.javawebframework.http.BadRequestException;
 import com.github.paweljanicki.javawebframework.http.ContentTooLargeException;
 import com.github.paweljanicki.javawebframework.routing.Router;
 
@@ -92,7 +95,13 @@ public class WebServer {
 				executor.submit(() -> {
 					try (clientSocket) {
 						clientSocket.setSoTimeout(timeout);
-						handleClient(clientSocket);
+						
+						BufferedInputStream in = new BufferedInputStream(clientSocket.getInputStream());
+						
+						boolean close = false;
+						while (!close) {
+							close = handleClient(clientSocket, in);
+						}
 					} catch (SocketTimeoutException | SocketException e) {
 					
 					} catch (Exception e) {
@@ -103,21 +112,26 @@ public class WebServer {
 		}
 	}
 	
-	private void handleClient(Socket client) throws IOException {
+	private boolean handleClient(Socket client, InputStream in) throws IOException {
 		OutputStream out = client.getOutputStream();
 		HttpRequest request = null;
 		HttpResponse response;
 		
+		boolean close = true;
+		
 		try {
-			request = HttpRequestParser.parse(client.getInputStream(), maxRequestBodySize);
+			request = HttpRequestParser.parse(in, maxRequestBodySize);
 			
-			if (request == null) {
-				response = getErrorResponse(400, request);
-			} else if (!ALLOWED_METHODS.contains(request.getMethod())) {
+			if (request == null)
+				return true;
+			
+			close = shouldClose(request);
+			
+			Function<HttpRequest, HttpResponse> handler = router.getRoute(request.getPath());
+			
+			if (!ALLOWED_METHODS.contains(request.getMethod())) {
 				response = getErrorResponse(405, request);
 			} else {
-				Function<HttpRequest, HttpResponse> handler = router.getRoute(request.getPath());
-				
 				if (handler != null) {
 					response = handler.apply(request);
 				} else {
@@ -153,15 +167,50 @@ public class WebServer {
 			throw e;
 		} catch (ContentTooLargeException e) {
 			response = getErrorResponse(413, null);
+		} catch (UnsupportedTransferEncodingException e) {
+			response = getErrorResponse(501, null);
+		} catch (BadRequestException e) {
+			response = getErrorResponse(400, null);
 		} catch (Exception e) {
 			System.err.println("[ERROR] >> Failed to handle client: " + e.getMessage());
 			e.printStackTrace();
 			
 			response = getErrorResponse(500, request);
+			close = true;
+		}
+		
+		if (close) {
+			response.setHeader("Connection", "close");
+		} else if (request != null && request.getVersion().equals("HTTP/1.0")) {
+			response.setHeader("Connection", "keep-alive");
 		}
 		
 		boolean sendBody = request == null || !"HEAD".equals(request.getMethod());
 		response.send(out, sendBody);
+		
+		return close;
+	}
+	
+	private boolean shouldClose(HttpRequest request) {
+		String connection = request.getHeaders().get("connection");
+		
+		if (connection == null)
+			return !request.getVersion().equals("HTTP/1.1");
+		
+		boolean keepAlive = false;
+		
+		for (String token : connection.split(",")) {
+			if (token.trim().equalsIgnoreCase("close")) {
+				return true;
+			} else if (token.trim().equalsIgnoreCase("keep-alive")) {
+				keepAlive = true;
+			}
+		}
+		
+		if (keepAlive)
+			return false;
+		
+		return !request.getVersion().equals("HTTP/1.1");
 	}
 	
 	private HttpResponse getErrorResponse(int statusCode, HttpRequest request) {

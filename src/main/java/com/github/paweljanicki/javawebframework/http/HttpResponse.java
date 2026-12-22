@@ -25,8 +25,7 @@ public class HttpResponse {
 	
 	public void send(OutputStream out, boolean sendBody) throws IOException {
 		String formattedHeaders = "HTTP/1.1 " + statusCode + " " + statusMessage + "\r\n" +
-				"Content-Length: " + body.length + "\r\n" +
-				"Connection: close\r\n";
+				"Content-Length: " + body.length + "\r\n";
 		
 		for (Entry<String, String> header : headers.entrySet()) {
 			formattedHeaders += header.getKey() + ": " + header.getValue() + "\r\n";

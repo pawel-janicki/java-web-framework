@@ -63,11 +63,15 @@ public class HttpResponse {
 		return headers;
 	}
 	
+	public String getHeader(String name) {
+		return headers.get(name.toLowerCase());
+	}
+	
 	public void setHeader(String name, String value) {
 		if (!HttpUtils.isHeaderValid(name, value))
 			return;
 		
-		headers.put(name, value);
+		headers.put(name.toLowerCase(), value);
 	}
 	
 	public List<Cookie> getCookies() {

@@ -21,12 +21,14 @@ import com.github.paweljanicki.javawebframework.http.HttpRequestParser;
 import com.github.paweljanicki.javawebframework.http.HttpResponse;
 import com.github.paweljanicki.javawebframework.http.UnsupportedTransferEncodingException;
 import com.github.paweljanicki.javawebframework.http.BadRequestException;
+import com.github.paweljanicki.javawebframework.http.CompressionUtils;
 import com.github.paweljanicki.javawebframework.http.ContentTooLargeException;
 import com.github.paweljanicki.javawebframework.routing.Router;
 
 public class WebServer {
 	
 	private static final Map<String, String> MIME_TYPES = Map.ofEntries(
+			Map.entry("txt", "text/plain; charset=UTF-8"),
 			Map.entry("html", "text/html; charset=UTF-8"),
 			Map.entry("css", "text/css; charset=UTF-8"),
 			Map.entry("js", "text/javascript; charset=UTF-8"),
@@ -34,7 +36,7 @@ public class WebServer {
 			Map.entry("jpg", "image/jpeg"),
 			Map.entry("jpeg", "image/jpeg"),
 			Map.entry("webp", "image/webp"),
-			Map.entry("svg",  "image/svg+xml")
+			Map.entry("svg", "image/svg+xml")
 	);
 	
 	private static final List<String> ALLOWED_METHODS = List.of(
@@ -184,6 +186,8 @@ public class WebServer {
 		} else if (request != null && request.getVersion().equals("HTTP/1.0")) {
 			response.setHeader("Connection", "keep-alive");
 		}
+		
+		CompressionUtils.compressResponse(request, response);
 		
 		boolean sendBody = request == null || !"HEAD".equals(request.getMethod());
 		response.send(out, sendBody);
